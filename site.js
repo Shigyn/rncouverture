@@ -15,6 +15,10 @@ if(f){
     var v=function(n){return f.elements[n].value.trim()},s=[].map.call(f.querySelectorAll('[name=quoi]:checked'),function(e){return e.value});
     var m='Bonjour, je vous contacte pour '+(s.length>1?s.slice(0,-1).join(', ')+' et '+s[s.length-1]:s[0]||'des travaux de toiture')+', '+v('qui')+(v('ou')?', à '+v('ou'):'')+'.'+(v('det')?' '+v('det')+(/[.!?]$/.test(v('det'))?'':'.'):'')+(v('nom')?' '+v('nom'):'')+(v('num')?', '+v('num'):'');
     document.getElementById('bulle').textContent=m;
+    document.querySelector('.sms').href='sms:+33605974897?&body='+encodeURIComponent(m);
   };
   f.addEventListener('input',ecrire);f.addEventListener('submit',function(e){e.preventDefault()});ecrire();
 }
+
+var cp=document.querySelector('.copier');
+if(cp)cp.addEventListener('click',function(){navigator.clipboard.writeText(document.getElementById('bulle').textContent).then(function(){cp.textContent='Message copié'})});
