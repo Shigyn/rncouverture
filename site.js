@@ -1,24 +1,76 @@
 (function(){
-  var b=[].slice.call(document.querySelectorAll('.murs button')),d=document.querySelector('.vue');if(!d||!b.length)return;
-  var im=d.querySelector('img'),o=d.querySelector('output'),k=0,x0=null;
-  function va(i){k=(i+b.length)%b.length;var s=b[k].querySelector('img');im.src=s.dataset.g;im.alt=s.alt;o.textContent=(k+1)+' / '+b.length}
-  b.forEach(function(e,i){e.addEventListener('click',function(){va(i);d.showModal()})});
-  d.querySelector('.fer').onclick=function(){d.close()};d.querySelector('.avant').onclick=function(){va(k-1)};d.querySelector('.apres').onclick=function(){va(k+1)};
-  d.addEventListener('close',function(){b[k].focus()});
-  d.addEventListener('keydown',function(e){if(e.key==='ArrowLeft')va(k-1);if(e.key==='ArrowRight')va(k+1)});
-  d.addEventListener('touchstart',function(e){x0=e.touches[0].clientX},{passive:true});
-  d.addEventListener('touchend',function(e){var n=e.changedTouches[0].clientX-x0;if(Math.abs(n)>50)va(k+(n<0?1:-1))});
-})();
-var f=document.getElementById('f');
-if(f){
-  var ecrire=function(){
-    var v=function(n){return f.elements[n].value.trim()},s=[].map.call(f.querySelectorAll('[name=quoi]:checked'),function(e){return e.value});
-    var m='Bonjour, je vous contacte pour '+(s.length>1?s.slice(0,-1).join(', ')+' et '+s[s.length-1]:s[0]||'des travaux de toiture')+', '+v('qui')+(v('ou')?', à '+v('ou'):'')+'.'+(v('det')?' '+v('det')+(/[.!?]$/.test(v('det'))?'':'.'):'')+(v('nom')?' '+v('nom'):'')+(v('num')?', '+v('num'):'');
-    document.getElementById('bulle').textContent=m;
-    document.querySelector('.sms').href='sms:+33605974897?&body='+encodeURIComponent(m);
-  };
-  f.addEventListener('input',ecrire);f.addEventListener('submit',function(e){e.preventDefault()});ecrire();
-}
+  'use strict';
+  var C=window.LOCWEB_CONFIG||{},$=function(s,r){return (r||document).querySelector(s)},$$=function(s,r){return [].slice.call((r||document).querySelectorAll(s))};
 
-var cp=document.querySelector('.copier');
-if(cp)cp.addEventListener('click',function(){navigator.clipboard.writeText(document.getElementById('bulle').textContent).then(function(){cp.textContent='Message copié'})});
+  /* le menu */
+  var tete=$('.tete'),ouvre=$('.ouvre'),sous=$('.sous button');
+  function menu(o){tete.classList.toggle('ouvert',o);ouvre.setAttribute('aria-expanded',o)}
+  function services(o){sous.setAttribute('aria-expanded',o)}
+  ouvre.addEventListener('click',function(){menu(!tete.classList.contains('ouvert'))});
+  sous.addEventListener('click',function(){services(sous.getAttribute('aria-expanded')!=='true')});
+  document.addEventListener('click',function(e){if(!e.target.closest('.sous'))services(false);if(!e.target.closest('.tete'))menu(false)});
+  document.addEventListener('keydown',function(e){if(e.key==='Escape'){if(tete.classList.contains('ouvert')){menu(false);ouvre.focus()}services(false)}});
+
+  /* la photo agrandie */
+  var d=$('.vue');
+  if(d){
+    var im=$('img',d),o=$('output',d),k=0,x0=null,liste=function(){return $$('.murs button')};
+    var va=function(i){var b=liste();k=(i+b.length)%b.length;var s=$('img',b[k]);im.src=s.dataset.g||s.src;im.alt=s.alt;o.textContent=(k+1)+' / '+b.length};
+    document.addEventListener('click',function(e){var b=e.target.closest('.murs button');if(b){va(liste().indexOf(b));d.showModal()}});
+    $('.fer',d).onclick=function(){d.close()};$('.avant',d).onclick=function(){va(k-1)};$('.apres',d).onclick=function(){va(k+1)};
+    d.addEventListener('close',function(){liste()[k].focus()});
+    d.addEventListener('keydown',function(e){if(e.key==='ArrowLeft')va(k-1);if(e.key==='ArrowRight')va(k+1)});
+    d.addEventListener('touchstart',function(e){x0=e.touches[0].clientX},{passive:true});
+    d.addEventListener('touchend',function(e){var n=e.changedTouches[0].clientX-x0;if(Math.abs(n)>50)va(k+(n<0?1:-1))});
+  }
+
+  /* la demande de devis */
+  var debut=Date.now(),annonce=/[?&](gclid|gbraid|wbraid|gad_source|fbclid|msclkid)=/.test(location.search)||/[?&]utm_medium=(cpc|ads?|paid)/i.test(location.search);
+  $$('form.dem').forEach(function(f){
+    var b=$('[type=submit]',f),a=$('.alerte',f),texte=b.textContent;
+    f.addEventListener('submit',function(e){
+      e.preventDefault();
+      var v=function(n){return f.elements[n].value.trim()};
+      b.disabled=true;b.textContent='Envoi en cours…';a.textContent='';
+      fetch(C.supabaseUrl+'/functions/v1/rn-espace',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'demande',nom:v('nom'),telephone:v('telephone'),ville:v('ville'),besoin:v('besoin'),message:v('message'),site_web:v('site_web'),duree:Date.now()-debut,page:document.documentElement.dataset.page,origine:annonce?'annonce':'site'})})
+      .then(function(r){return r.json().catch(function(){return {}}).then(function(j){if(!r.ok)throw new Error(j.refus||'')})})
+      .then(function(){
+        if(window.gtag)gtag('event','generate_lead',{besoin:v('besoin'),origine:annonce?'annonce':'site'});
+        var ok=$('.merci',f);$('b',ok).textContent=v('telephone');$$(':scope > *',f).forEach(function(x){x.hidden=x!==ok});ok.focus();
+      })
+      .catch(function(x){a.textContent=x.message&&!/fetch|network|load/i.test(x.message)?x.message:'La demande n’est pas partie. Réessayez, ou appelez le 06 05 97 48 97.';b.disabled=false;b.textContent=texte});
+    });
+  });
+
+  /* ce que RN Couverture a changé depuis son espace */
+  if(C.supabaseUrl&&$('main'))fetch(C.supabaseUrl+'/rest/v1/rn_contenu?select=cle,valeur',{headers:{apikey:C.supabaseAnonKey}}).then(function(r){return r.ok?r.json():[]}).then(function(l){
+    var m={};l.forEach(function(x){m[x.cle]=x.valeur});
+    $$('[data-t]').forEach(function(e){var t=m['t:'+document.documentElement.dataset.page+':'+e.dataset.t];if(t)e.textContent=t});
+    $$('main img').forEach(function(i){var n=(i.getAttribute('src')||'').match(/img\/(\d\d)-/),u=n&&m['i:'+n[1]];if(u){i.removeAttribute('srcset');i.src=u;if(i.dataset.g)i.dataset.g=u}});
+    var z=$('#nouveaux');
+    if(z&&m.galerie){JSON.parse(m.galerie).forEach(function(p){var b=document.createElement('button'),i=document.createElement('img');b.type='button';b.setAttribute('aria-label','Agrandir : '+p.legende);i.src=p.url;i.alt=p.legende;i.loading='lazy';b.appendChild(i);$('.murs',z).appendChild(b)});z.hidden=false}
+  }).catch(function(){});
+
+  /* les cookies : aucune mesure avant l'accord, choix gardé 6 mois */
+  var CLE='rn-cookies',choix=null;
+  try{choix=JSON.parse(localStorage.getItem(CLE));if(choix&&Date.now()-choix.le>182*864e5)choix=null}catch(e){}
+  function mesurer(){var s=document.createElement('script');s.src=C.mesure;document.body.appendChild(s)}
+  function bandeau(){
+    if($('.cookies'))return;
+    var z=document.createElement('section');z.className='cookies';z.setAttribute('aria-label','Choix des cookies');
+    z.innerHTML='<p><b>Cookies de mesure</b>Avec votre accord, Google Analytics compte les visites pour améliorer ce site. Aucune publicité. <a href="/confidentialite.html">En savoir plus</a></p><div><button type="button" class="btn bis" data-c="non">Refuser</button><button type="button" class="btn bis" data-c="oui">Accepter</button></div>';
+    z.addEventListener('click',function(e){
+      var c=e.target.dataset.c;if(!c)return;
+      var avant=choix&&choix.c;choix={c:c,le:Date.now()};try{localStorage.setItem(CLE,JSON.stringify(choix))}catch(x){}
+      z.remove();
+      if(c==='oui'&&avant!=='oui')mesurer();
+      if(c==='non'){
+        document.cookie.split(';').forEach(function(k){k=k.split('=')[0].trim();if(/^_ga/.test(k)){var h=location.hostname.split('.');for(var i=0;i<h.length;i++)document.cookie=k+'=;path=/;max-age=0;domain=.'+h.slice(i).join('.');document.cookie=k+'=;path=/;max-age=0'}});
+        if(avant==='oui')location.reload();
+      }
+    });
+    document.body.appendChild(z);
+  }
+  if(C.mesure){if(!choix)bandeau();else if(choix.c==='oui')mesurer()}
+  $$('[data-cookies]').forEach(function(b){b.addEventListener('click',bandeau)});
+})();
