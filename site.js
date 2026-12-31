@@ -52,20 +52,28 @@
   }).catch(function(){});
 
   /* les cookies : aucune mesure avant l'accord, choix gardé 6 mois */
-  var CLE='rn-cookies',choix=null;
+  var CLE='rn-cookies2',PUB='G-LLLXESKTP7',choix=null;
   try{choix=JSON.parse(localStorage.getItem(CLE));if(choix&&Date.now()-choix.le>182*864e5)choix=null}catch(e){}
-  function mesurer(){var s=document.createElement('script');s.src=C.mesure;document.body.appendChild(s)}
+  function mesurer(){
+    if(window.gtag){
+      window['ga-disable-'+PUB]=false;
+      gtag('consent','update',{analytics_storage:'granted',ad_storage:'granted',ad_user_data:'granted'});
+      gtag('event','page_view',{send_to:PUB});
+      if(C.ga4Id)gtag('config',C.ga4Id);
+    }
+    var s=document.createElement('script');s.src=C.mesure;document.body.appendChild(s);
+  }
   function bandeau(){
     if($('.cookies'))return;
     var z=document.createElement('section');z.className='cookies';z.setAttribute('aria-label','Choix des cookies');
-    z.innerHTML='<p><b>Cookies de mesure</b>Avec votre accord, Google Analytics compte les visites pour améliorer ce site. Aucune publicité. <a href="/confidentialite.html">En savoir plus</a></p><div><button type="button" class="btn bis" data-c="non">Refuser</button><button type="button" class="btn bis" data-c="oui">Accepter</button></div>';
+    z.innerHTML='<p><b>Cookies de mesure</b>Avec votre accord, Google compte les visites et nous dit si nos annonces sont utiles. <a href="/confidentialite.html">En savoir plus</a></p><div><button type="button" class="btn bis" data-c="non">Refuser</button><button type="button" class="btn bis" data-c="oui">Accepter</button></div>';
     z.addEventListener('click',function(e){
       var c=e.target.dataset.c;if(!c)return;
       var avant=choix&&choix.c;choix={c:c,le:Date.now()};try{localStorage.setItem(CLE,JSON.stringify(choix))}catch(x){}
       z.remove();
       if(c==='oui'&&avant!=='oui')mesurer();
       if(c==='non'){
-        document.cookie.split(';').forEach(function(k){k=k.split('=')[0].trim();if(/^_ga/.test(k)){var h=location.hostname.split('.');for(var i=0;i<h.length;i++)document.cookie=k+'=;path=/;max-age=0;domain=.'+h.slice(i).join('.');document.cookie=k+'=;path=/;max-age=0'}});
+        document.cookie.split(';').forEach(function(k){k=k.split('=')[0].trim();if(/^_(ga|gcl)/.test(k)){var h=location.hostname.split('.');for(var i=0;i<h.length;i++)document.cookie=k+'=;path=/;max-age=0;domain=.'+h.slice(i).join('.');document.cookie=k+'=;path=/;max-age=0'}});
         if(avant==='oui')location.reload();
       }
     });
